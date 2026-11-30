@@ -40,7 +40,10 @@ async def main() -> None:
         while True:
             msg = await bot.messages.get()
             await bot.typing(msg.session_id)
-            sent = await bot.send(msg.session_id, msg.content)
+            content = msg.content
+            if not content and msg.attachments:
+                content = "Photo received."
+            sent = await bot.send(msg.session_id, content)
             logging.info("echoed as %s", sent.id)
 
     async def echo_commands():

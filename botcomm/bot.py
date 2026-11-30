@@ -17,7 +17,7 @@ import logging
 import re
 from datetime import datetime, timezone
 from typing import Any, Callable, Optional
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import aiohttp
 
@@ -26,7 +26,7 @@ from .broadcast import Broadcast
 from .collection import CollectionField, CollectionItem, CollectionRequest, CollectionResult
 from .command import Command, CommandInput
 from .errors import APIError, BotCommError
-from .message import Keyboard, KeyboardOption, LinkPreview, Message, PreviewImage, _parse_ts
+from .message import Attachment, Keyboard, KeyboardOption, LinkPreview, Message, PreviewImage, _parse_ts
 from .session import Session, SessionSettings, SessionUser, SettingField
 from .transport import API_HOST, HTTP_TIMEOUT, READ_TIMEOUT, connect, request
 
@@ -162,6 +162,10 @@ class Bot:
 
     async def get_message(self, session_id: str, message_id: str) -> Message:
         return Message.from_json(await self._do("GET", f"/session/{session_id}/message/{message_id}"))
+
+    async def download_attachment(self, attachment_id: str) -> bytes:
+        """Fetch the private contents of a chat attachment using the bot's token."""
+        return await self._do("GET", "/attachments/" + quote(attachment_id, safe=""), binary=True)
 
     async def send_card(self, session_id: str, card: dict) -> dict:
         """Send an agent card; returns the full message including card metadata."""
@@ -440,9 +444,9 @@ class Bot:
         except Exception as e:  # noqa: BLE001
             logger.error("failed to confirm message read: %s", e)
 
-    async def _do(self, method: str, path: str, body: Optional[dict] = None) -> Any:
-        """Perform an authenticated JSON request against the API."""
-        return await request(self._http, self._access_token, method, path, body)
+    async def _do(self, method: str, path: str, body: Optional[dict] = None, *, binary: bool = False) -> Any:
+        """Perform an authenticated request against the API."""
+        return await request(self._http, self._access_token, method, path, body, binary=binary)
 
 
 async def _await_callback(result: Any) -> None:

@@ -37,7 +37,10 @@ async def main():
         await bot.run()
         while True:
             msg = await bot.messages.get()
-            await bot.send(msg.session_id, msg.content)
+            content = msg.content
+            if not content and msg.attachments:
+                content = "Photo received."
+            await bot.send(msg.session_id, content)
     finally:
         await bot.stop()
 
@@ -74,6 +77,7 @@ Writes are rate limited per session and per bot; a `429` is retried once after t
 - `await bot.run()` — grant + connect + listen; the SDK re-grants ~1 min before token expiry and reconnects every 5s after a drop.
 - `await bot.stop()` — close the stream and stop background tasks.
 - `await bot.send(session_id, content, silent=False, subject="")` — post a message into a session; returns the created `Message`.
+- `await bot.download_attachment(attachment.id)` — download an entry from `message.attachments` as `bytes`. A photo message can have empty `content`.
 - `await bot.broadcast(content, keyboard=None, silent=False, subject="")` — one message to each connected account’s oldest chat as a background job; returns a `Broadcast` with `total`/`sent`/`failed`/`done`, poll it with `await bot.broadcast_status(id)`.
 - `await bot.register_settings([SettingField(key, label, type, description, options, default)])` — publish a per-session settings form (`toggle`, `select`, `text`, `time`); users edit it in chat settings. Values arrive on every `Session.settings` (defaults filled) and, on change, as `SessionSettings` on `bot.settings`; `await bot.set_settings(session_id, {key: value})` changes them for the user.
 - `await bot.send_keyboard(session_id, content, options)` — post a message with one-tap answer options, see [Keyboards](#keyboards); returns the created `Message`.

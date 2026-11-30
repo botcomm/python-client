@@ -14,10 +14,10 @@ READ_TIMEOUT = 90.0  # silence on the stream (server pings every 30s) treated as
 HTTP_TIMEOUT = 60.0  # timeout for REST API requests, seconds
 
 
-async def request(http: aiohttp.ClientSession, access_token: str, method: str, path: str, body: Optional[dict] = None) -> Any:
-    """Perform an authenticated JSON request against the API."""
+async def request(http: aiohttp.ClientSession, access_token: str, method: str, path: str, body: Optional[dict] = None, *, binary: bool = False) -> Any:
+    """Perform an authenticated request against the API."""
     headers = {
-        "Accept": "application/json",
+        "Accept": "*/*" if binary else "application/json",
         "Authorization": "Bearer " + access_token,
     }
     kwargs: dict = {"json": body}
@@ -26,7 +26,6 @@ async def request(http: aiohttp.ClientSession, access_token: str, method: str, p
         async with http.request(
             method, API_HOST + path, headers=headers, timeout=timeout, **kwargs
         ) as resp:
-            text = await resp.text()
             if resp.status == 429 and attempt == 0:
                 try:
                     delay = min(float(resp.headers.get("Retry-After", 1)), 30.0)
@@ -35,7 +34,10 @@ async def request(http: aiohttp.ClientSession, access_token: str, method: str, p
                 await asyncio.sleep(delay)
                 continue
             if not 200 <= resp.status < 300:
-                raise APIError(resp.status, text.strip())
+                raise APIError(resp.status, (await resp.text()).strip())
+            if binary:
+                return await resp.read()
+            text = await resp.text()
             return json.loads(text) if text else None
 
 

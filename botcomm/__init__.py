@@ -2,6 +2,7 @@
 
 from .bot import (
     APIError,
+    Attachment,
     Bot,
     BotCommError,
     Broadcast,
@@ -24,6 +25,7 @@ from .bot import (
 
 __all__ = [
     "APIError",
+    "Attachment",
     "Bot",
     "BotCommError",
     "Broadcast",

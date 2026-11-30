@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Optional
 
@@ -67,6 +67,28 @@ class LinkPreview:
 
 
 @dataclass
+class Attachment:
+    id: str
+    kind: str
+    mime: str
+    size: int
+    name: str = ""
+    width: int = 0
+    height: int = 0
+    thumb: bool = False
+    url: str = ""
+    thumbnail_url: str = ""
+
+    @classmethod
+    def from_json(cls, data: dict) -> "Attachment":
+        return cls(
+            id=data["id"], kind=data["kind"], mime=data["mime"], size=data["size"],
+            name=data.get("name", ""), width=data.get("width", 0), height=data.get("height", 0),
+            thumb=data.get("thumb", False), url=data.get("url", ""), thumbnail_url=data.get("thumbnailUrl", ""),
+        )
+
+
+@dataclass
 class Message:
     """A single chat message, as returned by the API."""
 
@@ -99,6 +121,7 @@ class Message:
     card: Optional[dict] = None
     fields: Optional[dict] = None
     cancel: bool = False
+    attachments: list[Attachment] = field(default_factory=list)
 
     @classmethod
     def from_json(cls, data: dict) -> "Message":
@@ -106,6 +129,7 @@ class Message:
         preview = data.get("linkPreview")
         return cls(
             cancel=data.get("cancel", False),
+            attachments=[Attachment.from_json(item) for item in data.get("attachments") or []],
             id=data.get("id", ""),
             session_id=data.get("sessionID", ""),
             author_id=data.get("authorID", ""),

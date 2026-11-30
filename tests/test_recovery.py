@@ -10,13 +10,36 @@ import aiohttp
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from botcomm import APIError, Message
+from botcomm import APIError, Attachment, Message
 from botcomm.bot import Bot, Message as LegacyMessage
 
 FIXTURE = json.loads((Path(__file__).resolve().parents[1] / "testdata/recovery.json").read_text())
 
 
 class RecoveryContract(unittest.IsolatedAsyncioTestCase):
+    async def test_photo_only_message_supports_authenticated_binary_download(self):
+        data = bytes([255, 0, 128])
+
+        async def download(request):
+            self.assertEqual(request.raw_path, "/attachments/a%2Fb")
+            self.assertEqual(request.headers["Authorization"], "Bearer token")
+            self.assertEqual(request.headers["Accept"], "*/*")
+            return web.Response(body=data, content_type="image/png")
+
+        app = web.Application()
+        app.router.add_get("/attachments/{id}", download)
+        async with TestServer(app) as server, aiohttp.ClientSession() as http:
+            with patch("botcomm.transport.API_HOST", str(server.make_url("")).rstrip("/")):
+                bot = Bot("id", "secret")
+                bot._http, bot._access_token = http, "token"
+                photo = {"id": "a/b", "kind": "image", "mime": "image/png", "size": 3, "thumbnailUrl": "/thumb"}
+                await bot._dispatch(json.dumps({"type": "message", "data": {"id": "m", "sessionID": "s", "content": "", "attachments": [photo]}}))
+                message = bot.messages.get_nowait()
+                self.assertEqual(message.content, "")
+                self.assertIsInstance(message.attachments[0], Attachment)
+                self.assertEqual(message.attachments[0].thumbnail_url, "/thumb")
+                self.assertEqual(await bot.download_attachment(message.attachments[0].id), data)
+
     async def test_transport_preserves_authentication_retries_and_errors(self):
         self.assertIs(Message, LegacyMessage)
         token = "header." + base64.urlsafe_b64encode(b'{"sub":"bot"}').decode().rstrip("=") + ".signature"
